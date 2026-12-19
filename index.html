@@ -1,9 +1,24 @@
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#111315">
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
-  }
-</script>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система тренировок</title>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#111315">
+</head>
+<body>
+    <h1>Система тренировок</h1>
+    <!-- Здесь появятся кнопки -->
+    
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').then(reg => {
+                    console.log('Service Worker зарегистрирован', reg);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
