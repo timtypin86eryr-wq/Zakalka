@@ -1,0 +1,10 @@
+{
+  "name": "Боевая закалка и Турник",
+  "short_name": "Закалка",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111315",
+  "theme_color": "#111315",
+  "icons": []
+}

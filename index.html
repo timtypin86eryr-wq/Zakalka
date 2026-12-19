@@ -1,0 +1,9 @@
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#111315">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
