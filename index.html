@@ -1,24 +1,1393 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Система тренировок</title>
-    <link rel="manifest" href="./manifest.json">
-    <meta name="theme-color" content="#111315">
-</head>
-<body>
-    <h1>Система тренировок</h1>
-    <!-- Здесь появятся кнопки -->
-    
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').then(reg => {
-                    console.log('Service Worker зарегистрирован', reg);
-                });
-            });
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Боевая закалка и Турник — Симулятор тренировок</title>
+  <!-- Подключение Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            tactical: {
+              bg: '#090b0e',
+              card: '#12161d',
+              elevated: '#191f29',
+              border: '#262f3d',
+              accent: '#f59e0b',
+              accentHover: '#d97706',
+              success: '#10b981',
+              successHover: '#059669',
+              danger: '#ef4444',
+              muted: '#8b97a8'
+            }
+          }
         }
-    </script>
+      }
+    };
+  </script>
+  <style>
+    /* Плавная прокрутка и предотвращение горизонтального скролла */
+    html, body {
+      overflow-x: hidden;
+      background-color: #090b0e;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Кастомный скроллбар для чек-листа */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #12161d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2c3646;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3e4c63;
+    }
+
+    /* Анимация пульсации активного индикатора */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-black">
+
+  <!-- Верхняя панель навигации и управления голосом -->
+  <header class="sticky top-0 z-30 bg-[#0d1016]/95 backdrop-blur-md border-b border-tactical-border">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+          <!-- Иконка щита/бокса SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+            БОЕВАЯ ЗАКАЛКА <span class="text-amber-400">&amp; ТУРНИК</span>
+          </h1>
+          <p class="text-xs text-tactical-muted font-medium">Тактический пошаговый симулятор</p>
+        </div>
+      </div>
+
+      <!-- Панель управления озвучкой и сбросом -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-tactical-elevated border border-tactical-border text-xs text-gray-300">
+          <span class="font-semibold text-tactical-muted hidden sm:inline">Скорость:</span>
+          <input id="speechRateSlider" type="range" min="0.8" max="1.4" step="0.1" value="1.0"
+            class="w-16 sm:w-20 accent-amber-500 cursor-pointer" title="Скорость озвучки" />
+          <span id="speechRateValue" class="font-mono font-bold text-amber-400 w-7 text-right">1.0x</span>
+        </div>
+
+        <button id="voiceToggleBtn" type="button"
+          class="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
+          <span id="voiceIcon">🔊</span>
+          <span id="voiceStatusText">Озвучка: ВКЛ</span>
+        </button>
+
+        <button id="resetToSetupBtn" type="button"
+          class="hidden px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-tactical-elevated hover:bg-slate-800 border border-tactical-border text-gray-300 transition active:scale-95">
+          Сменить день
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контейнер приложения -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- ЭКРАН 1: НАСТРОЙКА И ПРЕДПРОСМОТР ТРЕНИРОВКИ -->
+    <section id="setupView" class="space-y-6">
+      <div class="bg-tactical-card border border-tactical-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white">Выбор дня тренировки</h2>
+            <p class="text-sm text-tactical-muted mt-0.5">Скомбинируй день программы закалки и обязательный объём по дню недели</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30 self-start">
+            <span>🎙️</span> Переход строго по кнопке «Упражнение закончено»
+          </span>
+        </div>
+
+        <!-- Выбор Дня программы закалки (1-4) -->
+        <div class="mb-6">
+          <label class="block text-xs font-bold uppercase tracking-wider text-tactical-muted mb-3">
+            1. День программы закалки (4-дневный цикл)
+          </label>
+          <div id="programDaySelector" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Генерируется через JS -->
+          </div>
+        </div>
+
+        <!-- Выбор Дня недели (Обязательная база с листа) -->
+        <div class="mb-6">
+          <label class="block text-xs font-bold uppercase tracking-wider text-tactical-muted mb-3">
+            2. День недели (Обязательная база с расписания)
+          </label>
+          <div id="weekDaySelector" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+            <!-- Генерируется через JS -->
+          </div>
+        </div>
+
+        <!-- Сводка выбранной связки и кнопка старта -->
+        <div class="bg-tactical-elevated border border-tactical-border rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Сформированный план</div>
+            <div id="selectedComboTitle" class="text-base sm:text-lg font-extrabold text-white mt-0.5">
+              День 1 + Суббота–Воскресенье
+            </div>
+            <div id="selectedComboStats" class="text-xs sm:text-sm text-tactical-muted mt-1">
+              Всего этапов: 23 • Включает разминку, работу с мячом, утяжелители и базу
+            </div>
+          </div>
+
+          <button id="startWorkoutBtn" type="button"
+            class="w-full md:w-auto px-7 py-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black font-black text-base sm:text-lg tracking-wide shadow-lg shadow-amber-500/20 transition transform active:scale-95 flex items-center justify-center gap-2.5 cursor-pointer">
+            <span>НАЧАТЬ ТРЕНИРОВКУ</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Предпросмотр полного списка упражнений на выбранный день -->
+      <div class="bg-tactical-card border border-tactical-border rounded-2xl p-5 sm:p-6 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-extrabold text-white">Полный план на выбранный день</h3>
+          <span id="previewCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-tactical-elevated text-gray-300 border border-tactical-border">
+            0 шагов
+          </span>
+        </div>
+        <div id="previewList" class="space-y-2.5">
+          <!-- Генерируется через JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: АКТИВНАЯ ПОШАГОВАЯ ТРЕНИРОВКА -->
+    <section id="workoutView" class="hidden space-y-6">
+      <!-- Прогресс-бар всей тренировки -->
+      <div class="bg-tactical-card border border-tactical-border rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold mb-2.5">
+          <span id="progressLabel" class="text-white">Шаг 1 из 23</span>
+          <span id="workoutHeaderBadge" class="text-amber-400">День 1 • Суббота–Воскресенье</span>
+          <span id="progressPercent" class="text-emerald-400">0% выполнено</span>
+        </div>
+        <div class="w-full h-3 bg-tactical-elevated rounded-full overflow-hidden border border-tactical-border">
+          <div id="progressBarFill" class="h-full bg-gradient-to-r from-amber-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Основная сетка: Активная карточка + Чек-лист -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Левая / Главная колонка: Текущее активное упражнение -->
+        <div class="lg:col-span-7 bg-tactical-card border-2 border-amber-500/50 rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden">
+          <!-- Верхние теги -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <span id="currentBlockTag" class="px-3 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              Разминка
+            </span>
+            <span id="currentSubTag" class="px-3 py-1 rounded-lg text-xs font-bold bg-tactical-elevated text-gray-300 border border-tactical-border">
+              Этап 1
+            </span>
+          </div>
+
+          <!-- Название текущего упражнения -->
+          <h2 id="currentExerciseTitle" class="text-2xl sm:text-3xl font-black text-white leading-tight mb-3">
+            Разминка суставов
+          </h2>
+
+          <!-- Целевой объём / время -->
+          <div id="currentTargetBox" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-tactical-elevated border border-tactical-border text-amber-300 font-extrabold text-sm sm:text-base mb-4">
+            <span>🎯</span>
+            <span id="currentTargetText">5–7 минут</span>
+          </div>
+
+          <!-- Подробная инструкция -->
+          <div class="bg-[#0d1016] border border-tactical-border rounded-2xl p-4 sm:p-5 mb-5">
+            <div class="text-xs font-bold uppercase tracking-wider text-tactical-muted mb-1.5">Техника и фокус:</div>
+            <p id="currentExerciseDesc" class="text-sm sm:text-base text-gray-200 leading-relaxed">
+              Разминка суставов перед стартом: шея, плечи, локти, кисти, корпус.
+            </p>
+          </div>
+
+          <!-- Встроенный интерактивный таймер (показывается для временных упражнений) -->
+          <div id="timerModule" class="hidden bg-tactical-elevated border border-tactical-border rounded-2xl p-4 sm:p-5 mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="timerLabel" class="text-xs font-bold uppercase tracking-wider text-gray-300">Таймер упражнения</span>
+              </div>
+              <!-- Переключатель интервалов, если у упражнения 2 фазы (например, 30 сек + 15 сек или планка + шея) -->
+              <div id="timerPresets" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div id="timerDisplay" class="text-4xl sm:text-5xl font-black font-mono tracking-wider text-white tabular-nums">
+                02:00
+              </div>
+
+              <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                <button id="timerStartPauseBtn" type="button"
+                  class="flex-1 sm:flex-initial px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-sm transition active:scale-95 cursor-pointer">
+                  Старт
+                </button>
+                <button id="timerResetBtn" type="button"
+                  class="px-4 py-3 rounded-xl bg-[#0d1016] hover:bg-slate-900 border border-tactical-border text-gray-300 font-bold text-sm transition active:scale-95 cursor-pointer">
+                  Сброс
+                </button>
+              </div>
+            </div>
+            <p id="timerHint" class="text-xs text-tactical-muted mt-3">
+              По окончании таймера прозвучит сигнал. Переход к следующему упражнению — только по кнопке ниже.
+            </p>
+          </div>
+
+          <!-- Кнопки управления шагом -->
+          <div class="space-y-3">
+            <!-- Главная кнопка: Упражнение закончено -->
+            <button id="completeStepBtn" type="button"
+              class="w-full py-4 sm:py-5 px-6 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-lg sm:text-xl tracking-wide shadow-lg shadow-emerald-500/25 transition transform active:scale-[0.98] flex items-center justify-center gap-3 cursor-pointer">
+              <svg class="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>УПРАЖНЕНИЕ ЗАКОНЧЕНО</span>
+            </button>
+
+            <!-- Дополнительные кнопки: Повторить озвучку и Назад -->
+            <div class="grid grid-cols-2 gap-3">
+              <button id="repeatSpeechBtn" type="button"
+                class="py-3 px-4 rounded-xl bg-tactical-elevated hover:bg-slate-800 border border-tactical-border text-gray-200 font-bold text-xs sm:text-sm transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                <span>🔊</span>
+                <span>Повторить озвучку</span>
+              </button>
+
+              <button id="prevStepBtn" type="button"
+                class="py-3 px-4 rounded-xl bg-tactical-elevated hover:bg-slate-800 border border-tactical-border text-gray-400 font-bold text-xs sm:text-sm transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:pointer-events-none">
+                <span>←</span>
+                <span>Предыдущий шаг</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Правая колонка: Чек-лист всех шагов дня -->
+        <div class="lg:col-span-5 bg-tactical-card border border-tactical-border rounded-3xl p-4 sm:p-5 shadow-xl">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <h3 class="text-base font-extrabold text-white">Маршрут тренировки</h3>
+            <span id="checklistCounter" class="text-xs font-bold text-tactical-muted">0 / 23</span>
+          </div>
+
+          <div id="activeChecklist" class="space-y-2 max-h-[540px] overflow-y-auto pr-1">
+            <!-- Генерируется через JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ЭКРАН 3: ЗАВЕРШЕНИЕ ТРЕНИРОВКИ -->
+    <section id="completeView" class="hidden">
+      <div class="bg-tactical-card border-2 border-emerald-500/40 rounded-3xl p-6 sm:p-10 text-center shadow-2xl max-w-2xl mx-auto">
+        <div class="w-20 h-20 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto mb-5 text-4xl">
+          🏆
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Тренировка полностью выполнена!</h2>
+        <p id="completeSummarySubtitle" class="text-sm sm:text-base text-tactical-muted mb-6">
+          Отличная работа. Характер, реакция и выносливость закалены.
+        </p>
+
+        <!-- Итоговая статистика -->
+        <div id="completeStatsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-left mb-7">
+          <!-- Заполняется через JS -->
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="restartSameDayBtn" type="button"
+            class="px-6 py-4 rounded-2xl bg-tactical-elevated hover:bg-slate-800 border border-tactical-border text-white font-bold text-sm sm:text-base transition active:scale-95 cursor-pointer">
+            Повторить этот день
+          </button>
+          <button id="chooseAnotherDayBtn" type="button"
+            class="px-6 py-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-black font-black text-sm sm:text-base transition active:scale-95 cursor-pointer">
+            Выбрать другой день
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * БАЗА ДАННЫХ ТРЕНИРОВОК
+     * Полное соответствие всем 4 дням программы закалки и ежедневному расписанию по дням недели.
+     */
+    const PROGRAM_DAYS = [
+      {
+        id: 'day1',
+        shortTitle: 'День 1',
+        title: 'День 1: Анти-страх удара + контроль шеи и рук',
+        subtitle: 'Теннисный мяч (4 раунда), бой с тенью (3 раунда), стойка с весом 5 кг, планка + шея',
+        steps: [
+          {
+            block: 'Разминка',
+            title: 'Разминка суставов перед тренировкой',
+            target: '5–7 минут',
+            desc: 'Тщательно разомни все суставы: шея (плавные наклоны и повороты без рывков), плечи, локти, кисти и корпус.',
+            speech: 'Разминка суставов перед тренировкой. 5–7 минут. Особое внимание шее, плечам, локтям и кистям.',
+            timers: [{ label: 'Разминка (6 мин)', seconds: 360 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Теннисный мяч об стену — Раунд 1 из 4 (голые руки)',
+            target: '2 минуты • Без перчаток',
+            desc: 'Встань в 1.5–2 м от стены, бросай мяч так, чтобы он отскакивал в лоб или грудь. Уклоняйся головой, ныряй или сбивай мяч ладонью/предплечьем, не моргая и не отворачиваясь.',
+            speech: 'Теннисный мяч об стену. Раунд первый из четырёх, голые руки, две минуты. Уклоняйся, ныряй или сбивай мяч, не моргая и не отворачиваясь.',
+            timers: [{ label: 'Раунд 1 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Теннисный мяч об стену — Раунд 2 из 4 (голые руки)',
+            target: '2 минуты • Без перчаток',
+            desc: 'Второй раунд без перчаток. Держи взгляд строго на мяче до самого момента уклона или сбивания предплечьем. Дыши ровно.',
+            speech: 'Теннисный мяч об стену. Раунд второй из четырёх, голые руки, две минуты. Держи взгляд на мяче, не моргай.',
+            timers: [{ label: 'Раунд 2 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Теннисный мяч об стену — Раунд 3 из 4 (в перчатках)',
+            target: '2 минуты • Боксёрские перчатки',
+            desc: 'Надень боксёрские перчатки. Отбивать мяч сложнее — точнее двигай корпусом, ныряй и закрывайся плотными блоками без моргания.',
+            speech: 'Теннисный мяч об стену. Раунд третий из четырёх, в боксёрских перчатках, две минуты. Точнее двигай корпусом и закрывайся блоками.',
+            timers: [{ label: 'Раунд 3 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Теннисный мяч об стену — Раунд 4 из 4 (в перчатках)',
+            target: '2 минуты • Боксёрские перчатки',
+            desc: 'Финальный раунд с мячом в перчатках. Полный контроль зрения, спокойная реакция на подлёт мяча в голову и корпус.',
+            speech: 'Теннисный мяч об стену. Финальный четвёртый раунд в перчатках, две минуты. Полный контроль без моргания.',
+            timers: [{ label: 'Раунд 4 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Бой с тенью в перчатках — Раунд 1 из 3',
+            target: '2 минуты • В перчатках',
+            desc: 'Работа перед зеркалом или с тенью: после каждой своей серии сразу «лови» воображаемый встречный удар в защиту. Руки плотно к вискам, локти к рёбрам, подбородок вниз, взгляд поверх перчаток.',
+            speech: 'Бой с тенью в перчатках. Раунд первый из трёх, две минуты. После каждой серии мгновенно возвращай руки в защиту и опускай подбородок.',
+            timers: [{ label: 'Раунд 1 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Бой с тенью в перчатках — Раунд 2 из 3',
+            target: '2 минуты • В перчатках',
+            desc: 'Второй раунд боя с тенью. После каждого удара жёстко фиксируй защиту, локти прижаты к рёбрам, взгляд поверх перчаток.',
+            speech: 'Бой с тенью в перчатках. Раунд второй из трёх, две минуты. Лови воображаемый встречный удар в плотную защиту.',
+            timers: [{ label: 'Раунд 2 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Бой с тенью в перчатках — Раунд 3 из 3',
+            target: '2 минуты • В перчатках',
+            desc: 'Третий раунд боя с тенью. Сохраняй скорость возврата рук и собранность защиты даже на фоне усталости плеч.',
+            speech: 'Бой с тенью в перчатках. Третий финальный раунд, две минуты. Максимальная собранность защиты после серий.',
+            timers: [{ label: 'Раунд 3 (2:00)', seconds: 120 }]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Стойка под давлением (утяжелители по 5 кг + перчатки) — Подход 1 из 3',
+            target: '45–60 сек удержание + 1 мин отдых',
+            desc: 'Надень перчатки и утяжелители по 5 кг на каждую руку. Держи классическую боксёрскую защиту у головы 45–60 секунд. Не опускай руки, не зажимай челюсть и дыши ровно. После подхода отдохни 1 минуту.',
+            speech: 'Удержание защиты с утяжелителями по 5 килограмм на руки в перчатках. Подход первый из трёх. 45–60 секунд, затем отдых одна минута. Не опускай руки и дыши ровно.',
+            timers: [
+              { label: 'Удержание 60 сек', seconds: 60 },
+              { label: 'Удержание 45 сек', seconds: 45 },
+              { label: 'Отдых 1 мин', seconds: 60 }
+            ]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Стойка под давлением (утяжелители по 5 кг + перчатки) — Подход 2 из 3',
+            target: '45–60 сек удержание + 1 мин отдых',
+            desc: 'Второй подход удержания защиты с весом по 5 кг на руках. Плечи горят — терпи, держи кулаки у висков, локти у корпуса, дыхание ровное. После — отдых 1 минута.',
+            speech: 'Удержание защиты с утяжелителями по 5 килограмм. Подход второй из трёх. 45–60 секунд, затем отдых минута. Терпи жжение в плечах.',
+            timers: [
+              { label: 'Удержание 60 сек', seconds: 60 },
+              { label: 'Удержание 45 сек', seconds: 45 },
+              { label: 'Отдых 1 мин', seconds: 60 }
+            ]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Стойка под давлением (утяжелители по 5 кг + перчатки) — Подход 3 из 3',
+            target: '45–60 сек удержание',
+            desc: 'Третий финальный подход удержания защиты с утяжелителями по 5 кг. Дотерпи до конца таймера, не опускай защиту ни на сантиметр.',
+            speech: 'Удержание защиты с утяжелителями по 5 килограмм. Финальный третий подход, 45–60 секунд. Дотерпи до конца.',
+            timers: [
+              { label: 'Удержание 60 сек', seconds: 60 },
+              { label: 'Удержание 45 сек', seconds: 45 }
+            ]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Кор и шея — Подход 1 из 3',
+            target: 'Планка 1 мин + шея 4×10 сек',
+            desc: '1) Планка 1 минута с жёстким прессом. 2) Аккуратные изометрические сопротивления шеи руками: наклон вперёд, назад, влево и вправо с сопротивлением ладоней по 10 секунд в каждую сторону.',
+            speech: 'Кор и шея, подход первый из трёх. Сначала планка одну минуту, затем аккуратное изометрическое сопротивление шеи руками по 10 секунд вперёд, назад и в стороны.',
+            timers: [
+              { label: 'Планка 1:00', seconds: 60 },
+              { label: 'Шея 10 сек', seconds: 10 }
+            ]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Кор и шея — Подход 2 из 3',
+            target: 'Планка 1 мин + шея 4×10 сек',
+            desc: 'Второй подход: планка 1 минута, затем изометрическое сопротивление шеи ладонями (вперёд, назад, влево, вправо по 10 сек без рывков).',
+            speech: 'Кор и шея, подход второй из трёх. Планка одну минуту и сопротивление шеи руками по 10 секунд в каждую сторону.',
+            timers: [
+              { label: 'Планка 1:00', seconds: 60 },
+              { label: 'Шея 10 сек', seconds: 10 }
+            ]
+          },
+          {
+            block: 'День 1 • Программа',
+            title: 'Кор и шея — Подход 3 из 3',
+            target: 'Планка 1 мин + шея 4×10 сек',
+            desc: 'Третий подход: планка 1 минута и аккуратное изометрическое укрепление шеи руками по 10 секунд в каждую сторону.',
+            speech: 'Кор и шея, третий финальный подход. Планка одну минуту и изометрическое сопротивление шеи руками по 10 секунд.',
+            timers: [
+              { label: 'Планка 1:00', seconds: 60 },
+              { label: 'Шея 10 сек', seconds: 10 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day2',
+        shortTitle: 'День 2',
+        title: 'День 2: Предельное терпение (Сила и статика)',
+        subtitle: 'Турник с весом + вис до отказа (4×), кистевой эспандер-бублик (4×), стульчик с весом (3×), дыхание',
+        steps: [
+          {
+            block: 'Разминка',
+            title: 'Разминка суставов перед тренировкой',
+            target: '5–7 минут',
+            desc: 'Разомни шею, плечи, локти, предплечья, кисти, спину и колени перед силовой статической нагрузкой. Подготовь резиновое кольцо-эспандер.',
+            speech: 'Разминка суставов перед тренировкой. 5–7 минут. Хорошо разогрей плечи, локти, кисти, пальцы и спину.',
+            timers: [{ label: 'Разминка (6 мин)', seconds: 360 }]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Турник с утяжелителями (5 или 10 кг) + вис — Подход 1 из 4',
+            target: 'Подтягивания (1–2 до отказа) + вис до максимума',
+            desc: 'Закрепи 5 или 10 кг на ноги/пояс. Сделай подтягивания с весом (на 1–2 повторения до отказа) и сразу без спрыгивания перейди в вис на турнике до полного максимума, терпя жжение в предплечьях и кистях.',
+            speech: 'Турник с утяжелителями 5 или 10 килограмм. Подход первый из четырёх. Подтягивания до отказа и сразу вис на турнике до максимума.',
+            timers: [{ label: 'Секундомер виса (60с)', seconds: 60 }]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Турник с утяжелителями (5 или 10 кг) + вис — Подход 2 из 4',
+            target: 'Подтягивания до отказа + вис до максимума',
+            desc: 'Второй подход: подтягивания с весом до отказа + сразу вис на перекладине до предела. Дыши ровно, не отпускай хват раньше отказа.',
+            speech: 'Турник с утяжелителями. Подход второй из четырёх. Подтягивания до отказа и сразу вис до максимума.',
+            timers: [{ label: 'Секундомер виса (60с)', seconds: 60 }]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Турник с утяжелителями (5 или 10 кг) + вис — Подход 3 из 4',
+            target: 'Подтягивания до отказа + вис до максимума',
+            desc: 'Третий подход: подтягивания с утяжелителями до отказа и сразу вис до максимума. Тренируем умение терпеть жжение в кистях.',
+            speech: 'Турник с утяжелителями. Подход третий из четырёх. Подтягивания до отказа и сразу вис до максимума.',
+            timers: [{ label: 'Секундомер виса (60с)', seconds: 60 }]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Турник с утяжелителями (5 или 10 кг) + вис — Подход 4 из 4',
+            target: 'Подтягивания до отказа + вис до максимума',
+            desc: 'Четвёртый финальный подход на турнике с весом: выложись в подтягиваниях и виси на перекладине до последней секунды.',
+            speech: 'Турник с утяжелителями. Финальный четвёртый подход. Подтягивания до отказа и вис до самого конца.',
+            timers: [{ label: 'Секундомер виса (60с)', seconds: 60 }]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Кистевой эспандер-бублик (кольцо) — Подход 1 из 4 (обе руки)',
+            target: '30 сек сжатия до упора + 15 сек удержание (на каждую руку)',
+            desc: 'Жёсткое резиновое кольцо-эспандер для кистей и предплечий (укрепляет жёсткость кулака при ударе, хват для турника и терпение боли). На каждую руку: 30 секунд быстрых и мощных полных сжатий до упора + сразу 15 секунд статического удержания максимально сжатого бублика на фоне жжения предплечий.',
+            speech: 'Кистевой эспандер-бублик, резиновое кольцо для кистей и предплечий. Подход первый из четырёх. На каждую руку: 30 секунд быстрых и мощных полных сжатий до упора и сразу 15 секунд статического удержания максимально сжатого кольца на фоне жжения.',
+            timers: [
+              { label: 'Сжатия 30 сек', seconds: 30 },
+              { label: 'Удержание 15 сек', seconds: 15 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Кистевой эспандер-бублик (кольцо) — Подход 2 из 4 (обе руки)',
+            target: '30 сек сжатия до упора + 15 сек удержание (на каждую руку)',
+            desc: 'Второй подход с резиновым кольцом-эспандером на правую и левую руку: 30 секунд мощных полных сжатий до касания стенок кольца + 15 секунд жёсткой статики в сжатом положении. Дыши ровно, не разжимай пальцы раньше сигнала.',
+            speech: 'Кистевой эспандер-бублик. Подход второй из четырёх. На каждую руку: 30 секунд мощных полных сжатий до упора и сразу 15 секунд удержания сжатого кольца.',
+            timers: [
+              { label: 'Сжатия 30 сек', seconds: 30 },
+              { label: 'Удержание 15 сек', seconds: 15 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Кистевой эспандер-бублик (кольцо) — Подход 3 из 4 (обе руки)',
+            target: '30 сек сжатия до упора + 15 сек удержание (на каждую руку)',
+            desc: 'Третий подход с кистевым эспандером-кольцом на каждую руку: 30 секунд взрывных сжатий до упора + 15 секунд удержания на фоне сильного жжения в предплечьях. Это закаляет кулак и хват.',
+            speech: 'Кистевой эспандер-бублик. Подход третий из четырёх. На каждую руку: 30 секунд быстрых сжатий до упора и 15 секунд статического удержания на фоне жжения предплечий.',
+            timers: [
+              { label: 'Сжатия 30 сек', seconds: 30 },
+              { label: 'Удержание 15 сек', seconds: 15 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: 'Кистевой эспандер-бублик (кольцо) — Подход 4 из 4 (обе руки)',
+            target: '30 сек сжатия до упора + 15 сек удержание (на каждую руку)',
+            desc: 'Четвёртый финальный подход с резиновым бубликом на обе руки: 30 секунд максимальных сжатий + 15 секунд финальной статики в полностью сжатом состоянии до конца таймера.',
+            speech: 'Кистевой эспандер-бублик. Финальный четвёртый подход на каждую руку. 30 секунд мощных сжатий до упора и 15 секунд статического удержания сжатого кольца.',
+            timers: [
+              { label: 'Сжатия 30 сек', seconds: 30 },
+              { label: 'Удержание 15 сек', seconds: 15 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: '«Стульчик» у стены с утяжелителями (по 5 кг на ногу) — Подход 1 из 3',
+            target: '60–90 секунд',
+            desc: 'Утяжелители по 5 кг на каждую ногу. Прижми спину к стене, угол в коленях 90 градусов. Держи 60–90 секунд, не упираясь руками в бёдра. Дыши ровно.',
+            speech: 'Стульчик у стены с утяжелителями по 5 килограмм на каждую ногу. Подход первый из трёх. 60–90 секунд. Руки на бёдра не класть.',
+            timers: [
+              { label: 'Стульчик 90 сек', seconds: 90 },
+              { label: 'Стульчик 60 сек', seconds: 60 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: '«Стульчик» у стены с утяжелителями (по 5 кг на ногу) — Подход 2 из 3',
+            target: '60–90 секунд',
+            desc: 'Второй подход «стульчика» у стены с утяжелителями по 5 кг на ногах. Терпи жжение в квадрицепсах 60–90 секунд.',
+            speech: 'Стульчик у стены с утяжелителями по 5 килограмм. Подход второй из трёх. 60–90 секунд, терпи жжение в ногах.',
+            timers: [
+              { label: 'Стульчик 90 сек', seconds: 90 },
+              { label: 'Стульчик 60 сек', seconds: 60 }
+            ]
+          },
+          {
+            block: 'День 2 • Программа',
+            title: '«Стульчик» у стены с утяжелителями (по 5 кг на ногу) — Подход 3 из 3',
+            target: '60–90 секунд',
+            desc: 'Третий финальный подход «стульчика» у стены с весом по 5 кг на ногу. Выдержи 60–90 секунд до сигнала таймера.',
+            speech: 'Стульчик у стены с утяжелителями. Финальный третий подход, 60–90 секунд.',
+            timers: [
+              { label: 'Стульчик 90 сек', seconds: 90 },
+              { label: 'Стульчик 60 сек', seconds: 60 }
+            ]
+          },
+          {
+            block: 'День 2 • Заминка',
+            title: 'Дыхательная заминка',
+            target: '3 минуты • Вдох 4 сек, выдох 6–8 сек',
+            desc: 'Успокой пульс и нервную систему: 3 минуты глубокого контролируемого дыхания — плавный вдох на 4 секунды, длинный спокойный выдох на 6–8 секунд.',
+            speech: 'Дыхательная заминка. 3 минуты спокойного дыхания: вдох 4 секунды, выдох 6–8 секунд.',
+            timers: [{ label: 'Дыхание (3:00)', seconds: 180 }]
+          }
+        ]
+      },
+      {
+        id: 'day3',
+        shortTitle: 'День 3',
+        title: 'День 3: Восстановление и закалка нервной системы',
+        subtitle: 'Лёгкая растяжка (15 мин), простукивание мячом (5 мин), контрастный душ',
+        steps: [
+          {
+            block: 'Разминка',
+            title: 'Лёгкая суставная разминка',
+            target: '5 минут',
+            desc: 'Плавные вращения шеей, плечами, локтями, кистями, тазом и голеностопом для подготовки к растяжке.',
+            speech: 'Лёгкая суставная разминка, 5 минут. Плавно подготовь тело к растяжке.',
+            timers: [{ label: 'Разминка (5:00)', seconds: 300 }]
+          },
+          {
+            block: 'День 3 • Восстановление',
+            title: 'Лёгкая растяжка всего тела',
+            target: '15 минут',
+            desc: '15 минут плавной растяжки плеч, спины, грудных мышц, ног и предплечий. Без резких рывков и острой боли, с глубоким спокойным дыханием.',
+            speech: 'Лёгкая растяжка всего тела. 15 минут. Тянись плавно, без резкой боли, дыши глубоко.',
+            timers: [{ label: 'Растяжка (15:00)', seconds: 900 }]
+          },
+          {
+            block: 'День 3 • Закалка',
+            title: 'Набивка предплечий, плеч и пресса теннисным мячом',
+            target: '5 минут • Ровный выдох на удар',
+            desc: 'Теннисным мячом с умеренной силой простукивай предплечья, плечи и напряжённый пресс. Задача — не сжиматься от мелкой боли и делать ровный выдох на каждый удар.',
+            speech: 'Простукивание предплечий, плеч и напряжённого пресса теннисным мячом. 5 минут. Делай ровный выдох на каждый удар и не зажимайся.',
+            timers: [{ label: 'Простукивание (5:00)', seconds: 300 }]
+          },
+          {
+            block: 'День 3 • Закалка',
+            title: 'Контрастный душ (контроль дыхания)',
+            target: 'Чередование по 30–40 сек',
+            desc: 'Чередование тёплой и холодной воды по 30–40 секунд (3–5 циклов). Главная задача — не сбивать дыхание и не делать резких вдохов при включении холодной воды.',
+            speech: 'Контрастный душ. Чередование тёплой и холодной воды по 30–40 секунд. Главная задача — не сбивать дыхание при включении холодной воды.',
+            timers: [
+              { label: 'Интервал 40 сек', seconds: 40 },
+              { label: 'Интервал 30 сек', seconds: 30 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'day4',
+        shortTitle: 'День 4',
+        title: 'День 4: Боевая выносливость (Работа на фоне жжения)',
+        subtitle: '4 круга без перерыва внутри круга: челнок с весом, взрывной бой с тенью, бёрпи/отжимания, планка',
+        steps: (() => {
+          const steps = [
+            {
+              block: 'Разминка',
+              title: 'Разминка суставов перед интенсивной работой',
+              target: '5–7 минут',
+              desc: 'Разомни шею, плечи, локти, кисти, колени и голеностоп. Подготовь перчатки и утяжелители на ноги по 5 кг.',
+              speech: 'Разминка суставов перед тренировкой, 5–7 минут. Подготовь перчатки и утяжелители на ноги по 5 килограмм.',
+              timers: [{ label: 'Разминка (6 мин)', seconds: 360 }]
+            }
+          ];
+
+          for (let round = 1; round <= 4; round++) {
+            steps.push(
+              {
+                block: `День 4 • Круг ${round} из 4`,
+                title: `Круг ${round}/4 — Этап 1: Челнок в стойке с утяжелителями (5 кг) + перчатки`,
+                target: '1 минута • Без перерыва внутри круга',
+                desc: `Надень утяжелители на ноги (5 кг) и перчатки. Активный челнок и передвижения в боевой стойке 1 минуту. Держи руки у головы.`,
+                speech: `Круг ${round} из четырёх, этап первый. Челнок в стойке с утяжелителями на ногах и в перчатках, одна минута.`,
+                timers: [{ label: 'Челнок (1:00)', seconds: 60 }]
+              },
+              {
+                block: `День 4 • Круг ${round} из 4`,
+                title: `Круг ${round}/4 — Этап 2: Бой с тенью на максимальной скорости (без утяжелителей)`,
+                target: '1 минута • Сразу после челнока',
+                desc: `Быстро сними утяжелители с ног и сразу работай бой с тенью в перчатках с максимальной скоростью 1 минуту. Возвращай руки в защиту!`,
+                speech: `Круг ${round} из четырёх, этап второй. Сними утяжелители и сразу бой с тенью с максимальной скоростью в перчатках, одна минута.`,
+                timers: [{ label: 'Бой с тенью (1:00)', seconds: 60 }]
+              },
+              {
+                block: `День 4 • Круг ${round} из 4`,
+                title: `Круг ${round}/4 — Этап 3: Бёрпи или отжимания (можно на кулаках)`,
+                target: '45 секунд • Без паузы',
+                desc: `Сразу без отдыха переходи на бёрпи или отжимания (можно на кулаках на мягком коврике/траве) — 45 секунд в высоком темпе.`,
+                speech: `Круг ${round} из четырёх, этап третий. Бёрпи или отжимания, можно на кулаках, 45 секунд.`,
+                timers: [{ label: 'Бёрпи / Отжимания (45с)', seconds: 45 }]
+              },
+              {
+                block: `День 4 • Круг ${round} из 4`,
+                title: round < 4
+                  ? `Круг ${round}/4 — Этап 4: Планка на предплечьях + отдых 90 сек`
+                  : `Круг 4/4 — Этап 4: Финальная планка на предплечьях`,
+                target: round < 4 ? '45 сек планка + 90 сек отдых перед кругом ' + (round + 1) : '45 секунд • Финал кругов',
+                desc: round < 4
+                  ? `Держи планку на предплечьях 45 секунд, не прогибая поясницу. После планки отдохни ровно 90 секунд перед кругом ${round + 1}.`
+                  : `Финальная планка на предплечьях 45 секунд! Выдержи жжение до конца таймера.`,
+                speech: round < 4
+                  ? `Круг ${round} из четырёх, четвёртый этап. Планка на предплечьях 45 секунд, после неё отдых 90 секунд перед следующим кругом.`
+                  : `Финальный четвёртый круг, четвёртый этап. Планка на предплечьях 45 секунд. Дотерпи до конца!`,
+                timers: round < 4
+                  ? [
+                      { label: 'Планка (45с)', seconds: 45 },
+                      { label: 'Отдых (90с)', seconds: 90 }
+                    ]
+                  : [{ label: 'Планка (45с)', seconds: 45 }]
+              }
+            );
+          }
+
+          return steps;
+        })()
+      }
+    ];
+
+    /**
+     * ОБЯЗАТЕЛЬНЫЕ ЕЖЕДНЕВНЫЕ ТРЕНИРОВКИ ПО ДНЯМ НЕДЕЛИ (С РАСПЕЧАТКИ)
+     */
+    const WEEKLY_BASE_PLANS = [
+      {
+        id: 'mon',
+        shortTitle: 'Пн',
+        title: 'Понедельник',
+        volumeTag: 'Высокий объём',
+        type: 'high'
+      },
+      {
+        id: 'tue',
+        shortTitle: 'Вт',
+        title: 'Вторник',
+        volumeTag: 'Базовый объём',
+        type: 'base'
+      },
+      {
+        id: 'wed',
+        shortTitle: 'Ср',
+        title: 'Среда',
+        volumeTag: 'Высокий объём',
+        type: 'high'
+      },
+      {
+        id: 'thu',
+        shortTitle: 'Чт',
+        title: 'Четверг',
+        volumeTag: 'Базовый объём',
+        type: 'base'
+      },
+      {
+        id: 'fri',
+        shortTitle: 'Пт',
+        title: 'Пятница',
+        volumeTag: 'Высокий объём',
+        type: 'high'
+      },
+      {
+        id: 'sat_sun',
+        shortTitle: 'Сб–Вс',
+        title: 'Суббота–Воскресенье',
+        volumeTag: 'Базовый объём',
+        type: 'base'
+      }
+    ];
+
+    function getMandatoryStepsForWeekDay(weekDayObj) {
+      const isHigh = weekDayObj.type === 'high';
+      const items = isHigh
+        ? [
+            { name: 'Скручивания на пресс', count: '60 повторений', note: 'Можно разбить на 2–3 подхода по 20–30 раз с короткой паузой.' },
+            { name: 'Классические отжимания', count: '30 повторений', note: 'Полная амплитуда, корпус прямой, без провала в пояснице.' },
+            { name: 'Отжимания на кулаках', count: '30 повторений', note: 'Упор на костяшки указательного и среднего пальцев, запястье жёсткое.' },
+            { name: 'Подтягивания прямым хватом', count: '40 повторений (суммарно)', note: 'Разбей на удобные рабочие подходы до набора суммы 40.' },
+            { name: 'Приседания', count: '50 повторений', note: 'Спина прямая, пятки не отрывать от пола, ровный темп.' },
+            { name: 'Широкие подтягивания', count: '12 повторений', note: 'Широкий хват, тянем грудь к перекладине.' },
+            { name: 'Узкие подтягивания', count: '12 повторений', note: 'Узкий прямой хват, акцент на предплечья и середину спины.' },
+            { name: 'Широкие-обратные подтягивания', count: '12 повторений', note: 'Широкий обратный хват (ладони к себе).' },
+            { name: 'Узкие-обратные подтягивания', count: '12 повторений', note: 'Узкий обратный хват, полный контроль в нижней точке.' }
+          ]
+        : [
+            { name: 'Скручивания на пресс', count: '20 повторений', note: 'Чёткая фиксация верхней точки, выдох на подъёме.' },
+            { name: 'Классические отжимания', count: '15 повторений', note: 'Полная амплитуда, корпус прямой.' },
+            { name: 'Отжимания на кулаках', count: '15 повторений', note: 'Жёсткое запястье, упор на ударные костяшки.' },
+            { name: 'Подтягивания прямым хватом', count: '20 повторений (суммарно)', note: 'Разбей на комфортные подходы до выполнения всех 20 повторений.' },
+            { name: 'Приседания', count: '25 повторений', note: 'Ровная спина, глубокий сед, спокойное дыхание.' },
+            { name: 'Широкие подтягивания', count: '6 повторений', note: 'Широкий хват, без рывков.' },
+            { name: 'Узкие подтягивания', count: '6 повторений', note: 'Узкий прямой хват.' },
+            { name: 'Широкие-обратные подтягивания', count: '6 повторений', note: 'Широкий обратный хват (ладони на себя).' },
+            { name: 'Узкие-обратные подтягивания', count: '6 повторений', note: 'Узкий обратный хват до подбородка.' }
+          ];
+
+      return items.map((item, idx) => ({
+        block: `Обязательная база • ${weekDayObj.title}`,
+        title: `${item.name} — ${item.count}`,
+        target: item.count,
+        desc: item.note,
+        speech: `Обязательная ежедневная база. ${item.name}: ${item.count}. ${item.note}`,
+        timers: null,
+        baseIndex: idx + 1
+      }));
+    }
+
+    /**
+     * СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+     */
+    const state = {
+      selectedProgramId: 'day1',     // По умолчанию День 1
+      selectedWeekDayId: 'sat_sun',  // По умолчанию Суббота–Воскресенье
+      voiceEnabled: true,
+      speechRate: 1.0,
+      currentSteps: [],
+      currentStepIndex: 0,
+      completedIndices: new Set(),
+      // Состояние встроенного таймера
+      timerSecondsLeft: 0,
+      timerInitialSeconds: 0,
+      timerRunning: false,
+      timerIntervalId: null,
+      activePresetIndex: 0
+    };
+
+    /**
+     * СИНТЕЗ РЕЧИ (Web Speech API ru-RU)
+     * Читает строго текущее упражнение. Никогда не переходит дальше сам.
+     */
+    function speakText(text) {
+      if (!state.voiceEnabled) return;
+      if (!('speechSynthesis' in window)) return;
+
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'ru-RU';
+        utterance.rate = state.speechRate;
+        utterance.pitch = 1.0;
+
+        // Поиск русского голоса, если доступен в системе
+        const voices = window.speechSynthesis.getVoices();
+        const ruVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('ru'));
+        if (ruVoice) {
+          utterance.voice = ruVoice;
+        }
+
+        window.speechSynthesis.speak(utterance);
+      } catch (err) {
+        console.warn('Ошибка синтеза речи:', err);
+      }
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch (e) {}
+      }
+    }
+
+    /**
+     * ЗВУКОВОЙ СИГНАЛ ОКОНЧАНИЯ ТАЙМЕРА (Web Audio API)
+     * Гонг / тройной тактический бип без внешних файлов
+     */
+    function playTimerFinishBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+
+        const notes = [880, 880, 1174.66]; // Ля5, Ля5, Ре6
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.22);
+
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.22);
+          gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + idx * 0.22 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.22 + 0.2);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.22);
+          osc.stop(ctx.currentTime + idx * 0.22 + 0.21);
+        });
+      } catch (e) {
+        console.warn('Web Audio API недоступен:', e);
+      }
+    }
+
+    /**
+     * СБОРКА ПОЛНОГО СПИСКА ШАГОВ ДЛЯ ВЫБРАННОЙ КОМБИНАЦИИ
+     */
+    function buildWorkoutSteps(programId, weekDayId) {
+      const program = PROGRAM_DAYS.find(p => p.id === programId) || PROGRAM_DAYS[0];
+      const weekDay = WEEKLY_BASE_PLANS.find(w => w.id === weekDayId) || WEEKLY_BASE_PLANS[5];
+      const mandatorySteps = getMandatoryStepsForWeekDay(weekDay);
+
+      return {
+        program,
+        weekDay,
+        steps: [...program.steps, ...mandatorySteps]
+      };
+    }
+
+    /**
+     * РЕНДЕР ЭКРАНА ВЫБОРА ДНЯ И ПРЕДПРОСМОТРА
+     */
+    function renderSetupView() {
+      const programContainer = document.getElementById('programDaySelector');
+      const weekContainer = document.getElementById('weekDaySelector');
+
+      // Карточки Дней 1-4
+      programContainer.innerHTML = PROGRAM_DAYS.map(day => {
+        const isSelected = day.id === state.selectedProgramId;
+        return `
+          <button type="button" data-program-id="${day.id}"
+            class="text-left p-4 rounded-2xl border-2 transition cursor-pointer ${
+              isSelected
+                ? 'bg-amber-500/15 border-amber-500 shadow-lg shadow-amber-500/10'
+                : 'bg-tactical-elevated/70 border-tactical-border hover:border-slate-600'
+            }">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-md ${
+                isSelected ? 'bg-amber-500 text-black' : 'bg-slate-800 text-gray-300'
+              }">${day.shortTitle}</span>
+              ${isSelected ? '<span class="text-xs font-bold text-amber-400">✓ Выбрано</span>' : ''}
+            </div>
+            <div class="font-extrabold text-sm sm:text-base text-white mt-1.5">${day.title.replace(/^День \d:\s*/, '')}</div>
+            <div class="text-xs text-tactical-muted mt-1 line-clamp-2">${day.subtitle}</div>
+          </button>
+        `;
+      }).join('');
+
+      // Кнопки Дней недели
+      weekContainer.innerHTML = WEEKLY_BASE_PLANS.map(w => {
+        const isSelected = w.id === state.selectedWeekDayId;
+        return `
+          <button type="button" data-week-id="${w.id}"
+            class="p-3 rounded-xl border-2 text-center transition cursor-pointer ${
+              isSelected
+                ? 'bg-emerald-500/15 border-emerald-500 text-white shadow-md'
+                : 'bg-tactical-elevated/70 border-tactical-border text-gray-300 hover:border-slate-600'
+            }">
+            <div class="font-black text-sm">${w.shortTitle}</div>
+            <div class="text-[11px] mt-0.5 ${isSelected ? 'text-emerald-300 font-semibold' : 'text-tactical-muted'}">
+              ${w.type === 'high' ? 'Макс. база' : 'База'}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Обновляем сводку и предпросмотр
+      const { program, weekDay, steps } = buildWorkoutSteps(state.selectedProgramId, state.selectedWeekDayId);
+      document.getElementById('selectedComboTitle').textContent = `${program.shortTitle} + ${weekDay.title}`;
+      document.getElementById('selectedComboStats').textContent =
+        `Всего этапов: ${steps.length} • ${program.title.split(':')[1].trim()} + ${weekDay.volumeTag}`;
+      document.getElementById('previewCountBadge').textContent = `${steps.length} шагов`;
+
+      const previewList = document.getElementById('previewList');
+      previewList.innerHTML = steps.map((step, index) => {
+        const isMandatory = step.block.startsWith('Обязательная база');
+        const isWarmup = step.block === 'Разминка';
+        const badgeStyle = isWarmup
+          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+          : isMandatory
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+        return `
+          <div class="flex items-start gap-3 p-3.5 rounded-xl bg-tactical-elevated/60 border border-tactical-border">
+            <div class="w-7 h-7 rounded-lg bg-[#0d1016] border border-tactical-border text-xs font-extrabold text-gray-300 flex items-center justify-center shrink-0 mt-0.5">
+              ${index + 1}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${badgeStyle}">${step.block}</span>
+                <span class="text-xs font-bold text-gray-400">${step.target}</span>
+              </div>
+              <div class="text-sm font-bold text-white">${step.title}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Навешиваем обработчики выбора
+      programContainer.querySelectorAll('button[data-program-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedProgramId = btn.getAttribute('data-program-id');
+          renderSetupView();
+        });
+      });
+
+      weekContainer.querySelectorAll('button[data-week-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedWeekDayId = btn.getAttribute('data-week-id');
+          renderSetupView();
+        });
+      });
+    }
+
+    /**
+     * УПРАВЛЕНИЕ ТАЙМЕРОМ ТЕКУЩЕГО УПРАЖНЕНИЯ
+     */
+    function clearCurrentTimer() {
+      if (state.timerIntervalId) {
+        clearInterval(state.timerIntervalId);
+        state.timerIntervalId = null;
+      }
+      state.timerRunning = false;
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const display = document.getElementById('timerDisplay');
+      const startPauseBtn = document.getElementById('timerStartPauseBtn');
+
+      display.textContent = formatTime(state.timerSecondsLeft);
+
+      if (state.timerSecondsLeft === 0 && state.timerInitialSeconds > 0) {
+        display.classList.remove('text-white');
+        display.classList.add('text-emerald-400');
+      } else {
+        display.classList.remove('text-emerald-400');
+        display.classList.add('text-white');
+      }
+
+      if (state.timerRunning) {
+        startPauseBtn.textContent = 'Пауза';
+        startPauseBtn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'text-black');
+        startPauseBtn.classList.add('bg-slate-700', 'hover:bg-slate-600', 'text-white');
+      } else {
+        startPauseBtn.textContent = state.timerSecondsLeft === 0 ? 'Заново' : 'Старт';
+        startPauseBtn.classList.remove('bg-slate-700', 'hover:bg-slate-600', 'text-white');
+        startPauseBtn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'text-black');
+      }
+    }
+
+    function setupTimerForStep(step) {
+      clearCurrentTimer();
+      const timerModule = document.getElementById('timerModule');
+      const presetsContainer = document.getElementById('timerPresets');
+      const timerLabel = document.getElementById('timerLabel');
+
+      if (!step.timers || step.timers.length === 0) {
+        timerModule.classList.add('hidden');
+        return;
+      }
+
+      timerModule.classList.remove('hidden');
+      state.activePresetIndex = 0;
+      state.timerInitialSeconds = step.timers[0].seconds;
+      state.timerSecondsLeft = step.timers[0].seconds;
+      timerLabel.textContent = step.timers[0].label;
+
+      // Кнопки пресетов (если у упражнения есть 2 интервала, например, 30 сек + 15 сек)
+      if (step.timers.length > 1) {
+        presetsContainer.innerHTML = step.timers.map((preset, idx) => `
+          <button type="button" data-preset-idx="${idx}"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+              idx === 0
+                ? 'bg-amber-500/20 border-amber-500 text-amber-300'
+                : 'bg-[#0d1016] border-tactical-border text-gray-400 hover:text-white'
+            }">
+            ${preset.label}
+          </button>
+        `).join('');
+
+        presetsContainer.querySelectorAll('button[data-preset-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-preset-idx'));
+            clearCurrentTimer();
+            state.activePresetIndex = idx;
+            state.timerInitialSeconds = step.timers[idx].seconds;
+            state.timerSecondsLeft = step.timers[idx].seconds;
+            timerLabel.textContent = step.timers[idx].label;
+
+            presetsContainer.querySelectorAll('button').forEach((b, bIdx) => {
+              if (bIdx === idx) {
+                b.className = 'px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-500 text-amber-300';
+              } else {
+                b.className = 'px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer bg-[#0d1016] border-tactical-border text-gray-400 hover:text-white';
+              }
+            });
+
+            updateTimerUI();
+          });
+        });
+      } else {
+        presetsContainer.innerHTML = '';
+      }
+
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      if (state.timerRunning) {
+        clearCurrentTimer();
+        updateTimerUI();
+        return;
+      }
+
+      if (state.timerSecondsLeft <= 0) {
+        state.timerSecondsLeft = state.timerInitialSeconds;
+      }
+
+      state.timerRunning = true;
+      updateTimerUI();
+
+      state.timerIntervalId = setInterval(() => {
+        if (state.timerSecondsLeft > 0) {
+          state.timerSecondsLeft -= 1;
+          updateTimerUI();
+
+          if (state.timerSecondsLeft === 0) {
+            clearCurrentTimer();
+            updateTimerUI();
+            playTimerFinishBeep();
+            // Озвучиваем только завершение таймера, НО НЕ переходим к следующему упражнению!
+            speakText('Время таймера вышло. Нажми кнопку упражнение закончено, когда будешь готов.');
+          }
+        }
+      }, 1000);
+    }
+
+    function resetTimer() {
+      clearCurrentTimer();
+      state.timerSecondsLeft = state.timerInitialSeconds;
+      updateTimerUI();
+    }
+
+    /**
+     * ОТРИСОВКА АКТИВНОГО ШАГА ТРЕНИРОВКИ
+     */
+    function renderActiveStep(shouldSpeak = true) {
+      const total = state.currentSteps.length;
+      const idx = state.currentStepIndex;
+      const step = state.currentSteps[idx];
+
+      if (!step) return;
+
+      // Прогресс-бар
+      const completedCount = state.completedIndices.size;
+      const percent = Math.round((completedCount / total) * 100);
+      document.getElementById('progressLabel').textContent = `Шаг ${idx + 1} из ${total}`;
+      document.getElementById('progressPercent').textContent = `${percent}% выполнено`;
+      document.getElementById('progressBarFill').style.width = `${percent}%`;
+      document.getElementById('checklistCounter').textContent = `${completedCount} / ${total}`;
+
+      // Теги и контент карточки
+      document.getElementById('currentBlockTag').textContent = step.block;
+      document.getElementById('currentSubTag').textContent = `Шаг ${idx + 1} / ${total}`;
+      document.getElementById('currentExerciseTitle').textContent = step.title;
+      document.getElementById('currentTargetText').textContent = step.target;
+      document.getElementById('currentExerciseDesc').textContent = step.desc;
+
+      // Кнопка "Предыдущий шаг"
+      document.getElementById('prevStepBtn').disabled = idx === 0;
+
+      // Текст на главной кнопке на последнем шаге
+      const completeBtnSpan = document.querySelector('#completeStepBtn span');
+      completeBtnSpan.textContent = idx === total - 1
+        ? 'ЗАВЕРШИТЬ ТРЕНИРОВКУ'
+        : 'УПРАЖНЕНИЕ ЗАКОНЧЕНО';
+
+      // Настройка таймера
+      setupTimerForStep(step);
+
+      // Чек-лист справа
+      const checklistEl = document.getElementById('activeChecklist');
+      checklistEl.innerHTML = state.currentSteps.map((item, i) => {
+        const isDone = state.completedIndices.has(i);
+        const isCurrent = i === idx;
+
+        let containerClasses = 'border-tactical-border bg-tactical-elevated/40 text-gray-400';
+        if (isCurrent) {
+          containerClasses = 'border-amber-500 bg-amber-500/15 text-white shadow-md';
+        } else if (isDone) {
+          containerClasses = 'border-emerald-500/30 bg-emerald-500/10 text-gray-300';
+        }
+
+        return `
+          <div id="checklist-item-${i}"
+            class="flex items-start gap-2.5 p-3 rounded-xl border transition ${containerClasses}">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 mt-0.5 ${
+              isDone
+                ? 'bg-emerald-500 text-black'
+                : isCurrent
+                  ? 'bg-amber-500 text-black'
+                  : 'bg-[#0d1016] text-gray-400 border border-tactical-border'
+            }">
+              ${isDone ? '✓' : i + 1}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider opacity-75 truncate">${item.block}</div>
+              <div class="text-xs sm:text-sm font-bold leading-snug ${isDone && !isCurrent ? 'line-through opacity-75' : ''}">
+                ${item.title}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Плавная прокрутка чек-листа к текущему элементу
+      const activeItemEl = document.getElementById(`checklist-item-${idx}`);
+      if (activeItemEl) {
+        activeItemEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      // Озвучка ТОЛЬКО текущего упражнения при переходе на него
+      if (shouldSpeak) {
+        speakText(step.speech);
+      }
+    }
+
+    /**
+     * ЗАПУСК ТРЕНИРОВКИ
+     */
+    function startWorkout() {
+      const { program, weekDay, steps } = buildWorkoutSteps(state.selectedProgramId, state.selectedWeekDayId);
+      state.currentSteps = steps;
+      state.currentStepIndex = 0;
+      state.completedIndices = new Set();
+
+      document.getElementById('workoutHeaderBadge').textContent = `${program.shortTitle} • ${weekDay.title}`;
+
+      document.getElementById('setupView').classList.add('hidden');
+      document.getElementById('completeView').classList.add('hidden');
+      document.getElementById('workoutView').classList.remove('hidden');
+      document.getElementById('resetToSetupBtn').classList.remove('hidden');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      renderActiveStep(true);
+    }
+
+    /**
+     * ПЕРЕХОД К СЛЕДУЮЩЕМУ ШАГУ (ТОЛЬКО ПО НАЖАТИЮ "УПРАЖНЕНИЕ ЗАКОНЧЕНО")
+     */
+    function completeCurrentStep() {
+      clearCurrentTimer();
+      state.completedIndices.add(state.currentStepIndex);
+
+      if (state.currentStepIndex < state.currentSteps.length - 1) {
+        state.currentStepIndex += 1;
+        renderActiveStep(true);
+      } else {
+        finishWorkout();
+      }
+    }
+
+    /**
+     * ЗАВЕРШЕНИЕ ВСЕЙ ТРЕНИРОВКИ
+     */
+    function finishWorkout() {
+      clearCurrentTimer();
+      const { program, weekDay } = buildWorkoutSteps(state.selectedProgramId, state.selectedWeekDayId);
+      const isHigh = weekDay.type === 'high';
+
+      document.getElementById('workoutView').classList.add('hidden');
+      document.getElementById('completeView').classList.remove('hidden');
+
+      document.getElementById('completeSummarySubtitle').textContent =
+        `Пройдено: ${program.title} + обязательная база (${weekDay.title}).`;
+
+      const stats = [
+        { label: 'Этапов закрыто', value: `${state.currentSteps.length} из ${state.currentSteps.length}` },
+        { label: 'Программа дня', value: program.shortTitle },
+        { label: 'База дня недели', value: weekDay.title },
+        { label: 'Скручивания / Присед', value: isHigh ? '60 / 50' : '20 / 25' },
+        { label: 'Отжимания (обыч/кулак)', value: isHigh ? '30 + 30' : '15 + 15' },
+        { label: 'Подтягивания (все виды)', value: isHigh ? '88 всего' : '44 всего' }
+      ];
+
+      document.getElementById('completeStatsGrid').innerHTML = stats.map(s => `
+        <div class="p-3.5 rounded-2xl bg-tactical-elevated border border-tactical-border">
+          <div class="text-xs text-tactical-muted font-semibold">${s.label}</div>
+          <div class="text-sm sm:text-base font-black text-white mt-0.5">${s.value}</div>
+        </div>
+      `).join('');
+
+      speakText('Тренировка полностью завершена! Отличная работа, боец.');
+    }
+
+    /**
+     * ИНИЦИАЛИЗАЦИЯ СОБЫТИЙ
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      // Предзагрузка голосов в браузерах
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = () => {
+          window.speechSynthesis.getVoices();
+        };
+      }
+
+      renderSetupView();
+
+      // Кнопка Начать тренировку
+      document.getElementById('startWorkoutBtn').addEventListener('click', startWorkout);
+
+      // Кнопка Упражнение закончено
+      document.getElementById('completeStepBtn').addEventListener('click', completeCurrentStep);
+
+      // Кнопка Повторить озвучку
+      document.getElementById('repeatSpeechBtn').addEventListener('click', () => {
+        const step = state.currentSteps[state.currentStepIndex];
+        if (step) speakText(step.speech);
+      });
+
+      // Кнопка Предыдущий шаг
+      document.getElementById('prevStepBtn').addEventListener('click', () => {
+        if (state.currentStepIndex > 0) {
+          clearCurrentTimer();
+          state.currentStepIndex -= 1;
+          state.completedIndices.delete(state.currentStepIndex);
+          renderActiveStep(true);
+        }
+      });
+
+      // Управление таймером
+      document.getElementById('timerStartPauseBtn').addEventListener('click', toggleTimer);
+      document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
+
+      // Ползунок скорости озвучки
+      const speechRateSlider = document.getElementById('speechRateSlider');
+      const speechRateValue = document.getElementById('speechRateValue');
+      speechRateSlider.addEventListener('input', (e) => {
+        state.speechRate = parseFloat(e.target.value);
+        speechRateValue.textContent = `${state.speechRate.toFixed(1)}x`;
+      });
+
+      // Переключатель Вкл/Выкл озвучки
+      const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+      voiceToggleBtn.addEventListener('click', () => {
+        state.voiceEnabled = !state.voiceEnabled;
+        const iconEl = document.getElementById('voiceIcon');
+        const textEl = document.getElementById('voiceStatusText');
+
+        if (state.voiceEnabled) {
+          iconEl.textContent = '🔊';
+          textEl.textContent = 'Озвучка: ВКЛ';
+          voiceToggleBtn.className = 'flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 bg-emerald-500/15 border-emerald-500/40 text-emerald-300 cursor-pointer';
+          // Если сейчас идёт тренировка — озвучить текущий шаг
+          if (!document.getElementById('workoutView').classList.contains('hidden')) {
+            const step = state.currentSteps[state.currentStepIndex];
+            if (step) speakText(step.speech);
+          }
+        } else {
+          stopSpeech();
+          iconEl.textContent = '🔇';
+          textEl.textContent = 'Озвучка: ВЫКЛ';
+          voiceToggleBtn.className = 'flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 bg-tactical-elevated border-tactical-border text-gray-400 cursor-pointer';
+        }
+      });
+
+      // Возврат к выбору дня
+      const returnToSetup = () => {
+        clearCurrentTimer();
+        stopSpeech();
+        document.getElementById('workoutView').classList.add('hidden');
+        document.getElementById('completeView').classList.add('hidden');
+        document.getElementById('resetToSetupBtn').classList.add('hidden');
+        document.getElementById('setupView').classList.remove('hidden');
+      };
+
+      document.getElementById('resetToSetupBtn').addEventListener('click', returnToSetup);
+      document.getElementById('chooseAnotherDayBtn').addEventListener('click', returnToSetup);
+      document.getElementById('restartSameDayBtn').addEventListener('click', startWorkout);
+    });
+  </script>
 </body>
 </html>
